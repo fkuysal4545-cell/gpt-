@@ -39,8 +39,8 @@ def find_font(*c):
     raise SystemExit('font not found: ' + c[0])
 
 
-F_MONO = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono.ttf')
-F_MONOB = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf')
+F_MONO = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono.ttf', r'C:\Windows\Fonts\consola.ttf', r'C:\Windows\Fonts\cour.ttf')
+F_MONOB = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf', r'C:\Windows\Fonts\consolab.ttf', r'C:\Windows\Fonts\courbd.ttf')
 
 
 def sst(x):
@@ -106,7 +106,7 @@ def idx_random(t, rate=14):
 
 
 # =============================================================== basics
-F_BIG = find_font('/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf')
+F_BIG = find_font('/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf', r'C:\Windows\Fonts\arialbd.ttf')
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 VPX = 360.0
 PXU = 62.0           # pixels per world unit at the car's row
