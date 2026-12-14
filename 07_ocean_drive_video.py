@@ -844,7 +844,7 @@ def run_video(out, f0, f1):
     wr.wait()
 
 
-LIVE_RENDER_ONLY = False
+LIVE_RENDER_ONLY = True
 LIVE_TITLE = "Ocean Drive - Live Pygame"
 
 
