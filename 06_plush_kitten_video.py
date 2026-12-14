@@ -25,7 +25,7 @@ FPS, DUR = 60, 18.0
 CW, CH, C, R = 5, 9, 144, 78
 W, H = C * CW, R * CH                  # art area 720 x 702
 FW, FH = 720, 1280
-SS = 2                                 # ray samples per cell side
+SS = 1                                 # ray samples per cell side
 rs = np.random.RandomState(12)
 HERE = os.path.abspath(__file__)
 
@@ -790,7 +790,7 @@ def run_video(out, f0, f1):
     wr.wait()
 
 
-LIVE_RENDER_ONLY = False
+LIVE_RENDER_ONLY = True
 LIVE_TITLE = "Plush Kitten - Live Pygame"
 
 
