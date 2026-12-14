@@ -38,9 +38,9 @@ def find_font(*cands):
     raise SystemExit('font not found: ' + cands[0])
 
 
-F_MONO = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono.ttf', 'DejaVuSansMono.ttf')
-F_MONOB = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf', 'DejaVuSansMono-Bold.ttf')
-F_BIG = find_font('/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf')
+F_MONO = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono.ttf', r'C:\Windows\Fonts\consola.ttf', r'C:\Windows\Fonts\cour.ttf', 'DejaVuSansMono.ttf')
+F_MONOB = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf', r'C:\Windows\Fonts\consolab.ttf', r'C:\Windows\Fonts\courbd.ttf', 'DejaVuSansMono-Bold.ttf')
+F_BIG = find_font('/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf', r'C:\Windows\Fonts\arialbd.ttf')
 
 
 def sst(x):
