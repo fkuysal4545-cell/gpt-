@@ -188,45 +188,48 @@ def sky_rows(v, tau):
 
 
 # --- scene: drive
+SKY_W, SKY_H = W // 2, H // 2
+SKY_YY, SKY_XX = np.mgrid[0:SKY_H, 0:SKY_W].astype(np.float32)
+STARS_HALF = cv2.resize(STARS, (SKY_W, SKY_H), interpolation=cv2.INTER_AREA)
+
+
 def draw_sky(img, p, t):
-    yh, tau = p['yh'], p['tau']
-    ys = np.arange(H, dtype=np.float32)
-    v = np.clip((yh - ys) / 300.0, 0, 1)
+    yh, tau = p['yh'] * 0.5, p['tau']
+    ys = np.arange(SKY_H, dtype=np.float32)
+    v = np.clip((yh - ys) / 150.0, 0, 1)
     rows = sky_rows(v, tau)
-    img[:] = rows[:, None, :]
-    # stars come out at dusk
-    tw = 0.7 + 0.3 * np.sin(t * 3 + XX * 0.37)
-    sv = np.clip((yh - YY) / 300.0, 0, 1)
-    img += (STARS * tw * tau ** 1.5 * sst((sv - 0.35) / 0.3))[..., None] * np.array([0.9, 0.8, 1.0], np.float32)
-    # clouds, lit from below by the sun
-    u = ((XX * 0.9 + t * 7.0) % 1024).astype(np.float32)
-    vv = np.clip((yh - YY) / 300.0 * 255 * 1.4, 0, 255).astype(np.float32)
+    small = np.empty((SKY_H, SKY_W, 3), np.float32)
+    small[:] = rows[:, None, :]
+    tw = 0.7 + 0.3 * np.sin(t * 3 + SKY_XX * 0.74)
+    sv = np.clip((yh - SKY_YY) / 150.0, 0, 1)
+    small += (STARS_HALF * tw * tau ** 1.5 * sst((sv - 0.35) / 0.3))[..., None] * np.array([0.9, 0.8, 1.0], np.float32)
+    u = ((SKY_XX * 1.8 + t * 7.0) % 1024).astype(np.float32)
+    vv = np.clip((yh - SKY_YY) / 150.0 * 255 * 1.4, 0, 255).astype(np.float32)
     cl = cv2.remap(CLOUDS, u, vv, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
     dens = np.clip((cl - 0.56) * 2.6, 0, 1) * sst((sv + 0.02) / 0.1) * (1 - sst((sv - 0.55) / 0.35)) * 0.8
     hor = np.array(sky_stops(tau)[0], np.float32)
     ccol = hor[None, None, :] * (0.40 + 0.55 * (1 - sv))[..., None] + np.array([0.18, 0.04, 0.22], np.float32) * sv[..., None]
-    img[:] = img * (1 - 0.72 * dens[..., None]) + ccol * dens[..., None] * 0.80
-    # the sun
-    sy = yh - p['sun_up']
-    sx, Rs = 360.0, 98.0
-    dx, dy = XX - sx, YY - sy
+    small[:] = small * (1 - 0.72 * dens[..., None]) + ccol * dens[..., None] * 0.80
+    sy = yh - p['sun_up'] * 0.5
+    sx, Rs = 180.0, 49.0
+    dx, dy = SKY_XX - sx, SKY_YY - sy
     dist = np.sqrt(dx * dx + dy * dy)
-    glow = np.exp(-(dist / (Rs * 1.9)) ** 2) * 0.30 * (1 - 0.55 * sst((Rs * 1.05 - dist) / 12.0)) + np.exp(-dist / (Rs * 5.0)) * 0.14
+    glow = np.exp(-(dist / (Rs * 1.9)) ** 2) * 0.30 * (1 - 0.55 * sst((Rs * 1.05 - dist) / 6.0)) + np.exp(-dist / (Rs * 5.0)) * 0.14
     warm = np.array(lerp3((1.0, 0.78, 0.40), (1.0, 0.40, 0.55), tau), np.float32)
-    img += glow[..., None] * warm[None, None, :] * (YY < yh + 2)[..., None]
-    disc = sst((Rs - dist) / 2.5)
+    small += glow[..., None] * warm[None, None, :] * (SKY_YY < yh + 1)[..., None]
+    disc = sst((Rs - dist) / 1.25)
     rel = np.clip((dy / Rs + 1) * 0.5, 0, 1)
     scol = np.stack([np.ones_like(rel), 0.95 - 0.62 * rel ** 0.9, 0.72 - 0.20 * rel], -1)
     stripes_on = dy / Rs > 0.02
     per = 0.20 - 0.11 * np.clip(dy / Rs, 0, 1)
     band = (dy / Rs / np.maximum(per, 0.05) + t * 0.25) % 1.0
     gap = stripes_on & (band < 0.18 + 0.52 * np.clip(dy / Rs, 0, 1))
-    disc = disc * (~gap) * (YY < yh + 1.5)
-    img[:] = img * (1 - disc[..., None]) + scol * disc[..., None] * 1.25
-    # anamorphic flare
-    fl = np.exp(-(dy / 5.0) ** 2) * np.exp(-np.abs(dx) / 240.0) * 0.55 * (YY < yh + 2)
-    img += fl[..., None] * np.array([1.0, 0.55, 0.85], np.float32)
-    return sy
+    disc = disc * (~gap) * (SKY_YY < yh + 0.75)
+    small[:] = small * (1 - disc[..., None]) + scol * disc[..., None] * 1.25
+    fl = np.exp(-(dy / 2.5) ** 2) * np.exp(-np.abs(dx) / 120.0) * 0.55 * (SKY_YY < yh + 1)
+    small += fl[..., None] * np.array([1.0, 0.55, 0.85], np.float32)
+    img[:] = cv2.resize(small, (W, H), interpolation=cv2.INTER_LINEAR)
+    return sy * 2.0
 
 
 # =============================================================== skyline (static)
