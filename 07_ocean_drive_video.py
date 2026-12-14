@@ -15,7 +15,7 @@ usage
   python ocean_drive_ascii.py --still 1 4 9 14 18
 needs: python3, numpy, opencv-python, pillow, ffmpeg
 """
-import numpy as np, cv2, math, sys, os, re, subprocess, argparse, imageio_ffmpeg
+import numpy as np, cv2, math, sys, os, re, subprocess, argparse, imageio_ffmpeg, pygame, time
 from PIL import Image, ImageDraw, ImageFont
 
 FPS, DUR = 60, 20.0
@@ -844,16 +844,60 @@ def run_video(out, f0, f1):
     wr.wait()
 
 
+LIVE_RENDER_ONLY = False
+LIVE_TITLE = "Ocean Drive - Live Pygame"
+
+
+def run_live():
+    pygame.init()
+    sample = render(0.0) if LIVE_RENDER_ONLY else frame_image(0)
+    if isinstance(sample, tuple):
+        sample = sample[0]
+    frame_h, frame_w = sample.shape[:2]
+    info = pygame.display.Info()
+    scale = min((info.current_w - 100) / frame_w, (info.current_h - 120) / frame_h, 1.0)
+    window_size = (max(320, int(frame_w * scale)), max(240, int(frame_h * scale)))
+    screen = pygame.display.set_mode(window_size)
+    pygame.display.set_caption(LIVE_TITLE)
+    clock = pygame.time.Clock()
+    start = time.perf_counter()
+    running = True
+    while running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                running = False
+        elapsed = time.perf_counter() - start
+        t = elapsed % DUR
+        if LIVE_RENDER_ONLY:
+            frame = render(t)
+            if isinstance(frame, tuple):
+                frame = frame[0]
+        else:
+            frame = frame_image(int(t * FPS))
+        if frame.shape[1] != window_size[0] or frame.shape[0] != window_size[1]:
+            frame = cv2.resize(frame, window_size, interpolation=cv2.INTER_AREA)
+        surface = pygame.surfarray.make_surface(np.transpose(frame, (1, 0, 2)))
+        screen.blit(surface, (0, 0))
+        pygame.display.flip()
+        clock.tick(30)
+    pygame.quit()
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('out', nargs='?')
     ap.add_argument('--range', nargs=2, type=int)
     ap.add_argument('--still', nargs='+', type=float)
+    ap.add_argument('--render', action='store_true')
     a = ap.parse_args()
     if a.still:
         os.makedirs('stills', exist_ok=True)
         for t in a.still:
             Image.fromarray(frame_image(int(round(t * FPS)))).save(f'stills/drive_{t:05.2f}.png')
-    else:
+    elif a.render:
         f0, f1 = a.range if a.range else (0, int(round(DUR * FPS)))
-        run_video(a.out or 'ocean_drive_ascii.mp4', f0, f1)
+        run_video(a.out or "ocean_drive_ascii.mp4", f0, f1)
+    else:
+        run_live()
