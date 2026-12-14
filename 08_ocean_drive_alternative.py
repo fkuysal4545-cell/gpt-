@@ -887,18 +887,23 @@ LIVE_TITLE = "Ocean Drive Alternative - Live Pygame"
 
 
 def run_live():
+    cache_file = os.path.join(os.path.dirname(HERE), "ocean_drive_alternative_cache.mp4")
+    if not os.path.isfile(cache_file) or os.path.getsize(cache_file) < 1000000:
+        print("60 FPS animasyon ilk kez hazirlaniyor. Bu islem biraz zaman alabilir.")
+        run_video(cache_file, 0, int(round(DUR * FPS)))
     pygame.init()
-    sample = render(0.0) if LIVE_RENDER_ONLY else frame_image(0)
-    if isinstance(sample, tuple):
-        sample = sample[0]
-    frame_h, frame_w = sample.shape[:2]
+    cap = cv2.VideoCapture(cache_file)
+    if not cap.isOpened():
+        pygame.quit()
+        raise RuntimeError("Hazir animasyon dosyasi acilamadi.")
+    frame_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     info = pygame.display.Info()
     scale = min((info.current_w - 100) / frame_w, (info.current_h - 120) / frame_h, 1.0)
     window_size = (max(320, int(frame_w * scale)), max(240, int(frame_h * scale)))
     screen = pygame.display.set_mode(window_size)
-    pygame.display.set_caption(LIVE_TITLE)
+    pygame.display.set_caption(LIVE_TITLE + " - 60 FPS Playback")
     clock = pygame.time.Clock()
-    start = time.perf_counter()
     running = True
     while running:
         for event in pygame.event.get():
@@ -906,20 +911,20 @@ def run_live():
                 running = False
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 running = False
-        elapsed = time.perf_counter() - start
-        t = elapsed % DUR
-        if LIVE_RENDER_ONLY:
-            frame = render(t)
-            if isinstance(frame, tuple):
-                frame = frame[0]
-        else:
-            frame = frame_image(int(t * FPS))
+        ok, frame = cap.read()
+        if not ok:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            ok, frame = cap.read()
+            if not ok:
+                break
+        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         if frame.shape[1] != window_size[0] or frame.shape[0] != window_size[1]:
             frame = cv2.resize(frame, window_size, interpolation=cv2.INTER_AREA)
         surface = pygame.surfarray.make_surface(np.transpose(frame, (1, 0, 2)))
         screen.blit(surface, (0, 0))
         pygame.display.flip()
-        clock.tick(30)
+        clock.tick(FPS)
+    cap.release()
     pygame.quit()
 
 
