@@ -602,25 +602,29 @@ def draw_car(img, p, t, cx, cy, sc, brake):
 # =============================================================== minimap (the little GTA-style corner map)
 def draw_minimap(img, p, t):
     cx, cy, r = 92, H - 96, 58
-    m = np.zeros((H, W), np.uint8)
-    cv2.circle(m, (cx, cy), r, 255, -1)
-    layer = np.zeros((H, W, 3), np.float32)
+    x0, x1 = cx - r - 3, cx + r + 4
+    y0, y1 = cy - r - 3, cy + r + 4
+    rw, rh = x1 - x0, y1 - y0
+    ox, oy = cx - x0, cy - y0
+    layer = np.empty((rh, rw, 3), np.float32)
     layer[:] = (0.04, 0.025, 0.08)
+    mask = np.zeros((rh, rw), np.uint8)
+    ring = np.zeros((rh, rw), np.uint8)
     dist = dist_at(t)
     ang = -p['cur'] * 0.5
+    cv2.circle(mask, (ox, oy), r, 255, -1)
     for k in range(-3, 4):
-        yy_ = cy + (k * 36 + (dist * 4.0) % 36)
-        cv2.line(layer, (cx - r, int(yy_)), (cx + r, int(yy_)), (0.30, 0.10, 0.22), 1)
-    cv2.line(layer, (cx + int(math.sin(ang) * 0), cy - r), (cx + int(math.sin(ang) * 30), cy + r), (0.95, 0.55, 0.80), 5)
-    cv2.line(layer, (cx - r, cy - 22), (cx + r, cy - 22), (0.30, 0.10, 0.22), 3)
-    mm = (m.astype(np.float32) / 255)[..., None]
-    img[:] = img * (1 - 0.9 * mm) + layer * 0.9 * mm
-    ring = np.zeros((H, W), np.uint8)
-    cv2.circle(ring, (cx, cy), r, 255, 2)
-    img += (ring.astype(np.float32) / 255)[..., None] * np.array([1.0, 0.45, 0.72], np.float32)
-    arrow = np.array([[cx, cy - 12], [cx - 8, cy + 9], [cx, cy + 4], [cx + 8, cy + 9]], np.int32)
-    cv2.fillPoly(img, [arrow], (1.0, 0.92, 0.95))
-    cv2.circle(img, (cx, cy - r - 8), 0, (1, 1, 1), -1)
+        yy_ = oy + k * 36 + (dist * 4.0) % 36
+        cv2.line(layer, (ox - r, int(yy_)), (ox + r, int(yy_)), (0.30, 0.10, 0.22), 1)
+    cv2.line(layer, (ox, oy - r), (ox + int(math.sin(ang) * 30), oy + r), (0.95, 0.55, 0.80), 5)
+    cv2.line(layer, (ox - r, oy - 22), (ox + r, oy - 22), (0.30, 0.10, 0.22), 3)
+    roi = img[y0:y1, x0:x1]
+    mm = (mask.astype(np.float32) / 255)[..., None]
+    roi[:] = roi * (1 - 0.9 * mm) + layer * 0.9 * mm
+    cv2.circle(ring, (ox, oy), r, 255, 2)
+    roi += (ring.astype(np.float32) / 255)[..., None] * np.array([1.0, 0.45, 0.72], np.float32)
+    arrow = np.array([[ox, oy - 12], [ox - 8, oy + 9], [ox, oy + 4], [ox + 8, oy + 9]], np.int32)
+    cv2.fillPoly(roi, [arrow], (1.0, 0.92, 0.95))
 
 
 # =============================================================== frame
