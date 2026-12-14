@@ -624,6 +624,39 @@ def draw_minimap(img, p, t):
 
 
 # =============================================================== frame
+try:
+    import cupy as cp
+    from cupyx.scipy.ndimage import gaussian_filter as cp_gaussian_filter
+    from cupyx.scipy.ndimage import zoom as cp_zoom
+    cp.cuda.runtime.getDevice()
+    GPU_POSTPROCESS = True
+except Exception:
+    cp = None
+    GPU_POSTPROCESS = False
+
+
+def bloom_postprocess(main):
+    if not GPU_POSTPROCESS:
+        h2 = cv2.resize(main, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
+        h4 = cv2.resize(h2, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+        up = lambda a: cv2.resize(a, (W, H), interpolation=cv2.INTER_LINEAR)
+        bl = 0.16 * up(cv2.GaussianBlur(h2, (0, 0), 2.0)) + 0.22 * up(cv2.GaussianBlur(h2, (0, 0), 7.0)) + 0.30 * up(cv2.GaussianBlur(h4, (0, 0), 10.0))
+        out = 1.0 - (1.0 - np.clip(main, 0, 1)) * (1.0 - np.clip(bl, 0, 0.9))
+        out *= (0.96 + 0.04 * np.cos(np.arange(H) * 2 * math.pi / 3.0))[:, None, None].astype(np.float32)
+        vig = 1 - 0.35 * (((XX - 360) / 420) ** 2 + ((YY - 330) / 480) ** 2)
+        return out * np.clip(vig, 0.5, 1)[..., None]
+    m = cp.asarray(main, dtype=cp.float32)
+    h2 = cp_zoom(m, (float(H // 2) / H, float(W // 2) / W, 1), order=1)
+    h4 = cp_zoom(h2, (float(H // 4) / (H // 2), float(W // 4) / (W // 2), 1), order=1)
+    up2 = cp_zoom(cp_gaussian_filter(h2, sigma=(2.0, 2.0, 0.0)), (float(H) / (H // 2), float(W) / (W // 2), 1), order=1)
+    up7 = cp_zoom(cp_gaussian_filter(h2, sigma=(7.0, 7.0, 0.0)), (float(H) / (H // 2), float(W) / (W // 2), 1), order=1)
+    up10 = cp_zoom(cp_gaussian_filter(h4, sigma=(10.0, 10.0, 0.0)), (float(H) / (H // 4), float(W) / (W // 4), 1), order=1)
+    bl = 0.16 * up2 + 0.22 * up7 + 0.30 * up10
+    out = 1.0 - (1.0 - cp.clip(m, 0, 1)) * (1.0 - cp.clip(bl, 0, 0.9))
+    scan = cp.asarray(0.96 + 0.04 * np.cos(np.arange(H) * 2 * math.pi / 3.0), dtype=cp.float32)[:, None, None]
+    vig = cp.asarray(np.clip(1 - 0.35 * (((XX - 360) / 420) ** 2 + ((YY - 330) / 480) ** 2), 0.5, 1), dtype=cp.float32)[..., None]
+    return cp.asnumpy(out * scan * vig)
+
 def render(t):
     p = params(t)
     img = np.zeros((H, W, 3), np.float32)
@@ -689,14 +722,7 @@ def render(t):
         y0, x0 = 40 * CH, (W - 12 * len(SUB)) // 2
         main[y0:y0 + 22, x0:x0 + 12 * k] += SUB_SPR[:, :12 * k, None] * np.array([1.0, 0.70, 0.82], np.float32)
     # bloom, scanlines, chromatic split
-    h2 = cv2.resize(main, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
-    h4 = cv2.resize(h2, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
-    up = lambda a: cv2.resize(a, (W, H), interpolation=cv2.INTER_LINEAR)
-    bl = 0.16 * up(cv2.GaussianBlur(h2, (0, 0), 2.0)) + 0.22 * up(cv2.GaussianBlur(h2, (0, 0), 7.0)) + 0.30 * up(cv2.GaussianBlur(h4, (0, 0), 10.0))
-    out = 1.0 - (1.0 - np.clip(main, 0, 1)) * (1.0 - np.clip(bl, 0, 0.9))
-    out *= (0.96 + 0.04 * np.cos(np.arange(H) * 2 * math.pi / 3.0))[:, None, None].astype(np.float32)
-    vig = 1 - 0.35 * (((XX - 360) / 420) ** 2 + ((YY - 330) / 480) ** 2)
-    out *= np.clip(vig, 0.5, 1)[..., None]
+    out = bloom_postprocess(main)
     fade = float(sst(t / 0.35)) * (1 - float(sst((t - 19.55) / 0.45)))
     out *= fade
     pil = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -849,7 +875,7 @@ def run_video(out, f0, f1):
     wr.wait()
 
 
-LIVE_RENDER_ONLY = False
+LIVE_RENDER_ONLY = True
 LIVE_TITLE = "Ocean Drive Alternative - Live Pygame"
 
 
