@@ -37,8 +37,8 @@ def find_font(*c):
     raise SystemExit('font not found: ' + c[0])
 
 
-F_MONO = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono.ttf')
-F_MONOB = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf')
+F_MONO = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono.ttf', r'C:\Windows\Fonts\consola.ttf', r'C:\Windows\Fonts\cour.ttf')
+F_MONOB = find_font('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf', r'C:\Windows\Fonts\consolab.ttf', r'C:\Windows\Fonts\courbd.ttf')
 
 
 def sst(x):
