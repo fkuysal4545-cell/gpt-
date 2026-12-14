@@ -1,0 +1,7 @@
+numpy
+Pillow
+pygame
+opencv-python
+imageio-ffmpeg
+winrt-runtime
+winrt-Windows.Media.Control
