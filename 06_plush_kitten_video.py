@@ -579,6 +579,43 @@ rowi = np.arange(R, dtype=np.float32)[:, None]
 RAYD_CACHE = {}
 
 
+try:
+    import cupy as cp
+    cp.cuda.runtime.getDevice()
+    GPU_BACKGROUND = True
+except Exception:
+    cp = None
+    GPU_BACKGROUND = False
+
+RAYD_GPU_CACHE = {}
+
+
+def floor_and_back_gpu(O, D, S, t):
+    dy = D[:, 1]
+    tf = cp.where(dy < -1e-4, (FLOOR_Y - O[1]) / cp.minimum(dy, -1e-4), -1)
+    fx = O[0] + D[:, 0] * tf
+    fz = O[2] + D[:, 2] * tf
+    on = (tf > 0) & (cp.abs(fx) < 40) & (fz > -30)
+    r2 = fx * fx + fz ** 2
+    pool = 0.34 * cp.exp(-r2 / 3.0)
+    shadow = 0.9 * cp.exp(-((fx / 0.70) ** 2 + (fz / 0.58) ** 2))
+    shadow = cp.maximum(shadow, 0.8 * cp.exp(-(((fx - S['bx']) / 0.30) ** 2 + ((fz - BALL_Z) / 0.26) ** 2)))
+    gx = cp.abs((fx * 1.4) % 1 - 0.5)
+    gz = cp.abs((fz * 1.4) % 1 - 0.5)
+    grid = ((gx > 0.47) | (gz > 0.47)).astype(cp.float32) * 0.10 * cp.exp(-r2 / 9.0)
+    ring_r = (t * 0.9) % 2.4
+    ripple = 0.35 * S['love'] * cp.exp(-((cp.sqrt(r2) - ring_r * 1.3) / 0.10) ** 2) * (1 - ring_r / 2.4)
+    lumf = (pool * (1 - shadow) + grid + ripple) * on
+    nx = (cp.asarray(PX.ravel()) - W / 2) / (H / 2)
+    ny = -(cp.asarray(PY.ravel()) - H * 0.46) / (H / 2)
+    rr = cp.sqrt(nx * nx + ny * ny)
+    ang = cp.arctan2(ny, nx)
+    glow = 0.20 * cp.exp(-(rr / 0.62) ** 2)
+    ring = 0.28 * cp.exp(-((rr - 0.80) / 0.010) ** 2) * (0.5 + 0.5 * cp.sin(36 * ang + 0.5 * t)) ** 2
+    ring2 = 0.14 * cp.exp(-((rr - 0.88) / 0.008) ** 2) * (0.5 + 0.5 * cp.sin(22 * ang - 0.8 * t)) ** 2
+    back = glow + ring + ring2
+    return cp.asnumpy(cp.maximum(lumf, back * (1 - cp.clip(lumf * 4, 0, 1))).astype(cp.float32))
+
 def render(t):
     S = pose(t)
     zoom = 1.0 + 0.06 * float(sst((t - 12.0) / 3.5)) * (1 - float(sst((t - 16.0) / 1.0)))
@@ -589,7 +626,13 @@ def render(t):
     D = RAYD_CACHE[key]
     O = CAM
     hit, th, Ry, off = march(O, D, S, S['yaw'], S['hop'])
-    lum_all = floor_and_back(O, D, S, t, S['yaw'])
+    if GPU_BACKGROUND:
+        if key not in RAYD_GPU_CACHE:
+            RAYD_GPU_CACHE.clear()
+            RAYD_GPU_CACHE[key] = cp.asarray(D, dtype=cp.float32)
+        lum_all = floor_and_back_gpu(O, RAYD_GPU_CACHE[key], S, t)
+    else:
+        lum_all = floor_and_back(O, D, S, t, S['yaw'])
     hi, lum_h, tongue = shade_hits(O, D, hit, th, Ry, off, S, t) if hit.any() else (np.zeros(0, int), np.zeros(0), np.zeros(0, bool))
     cov = np.zeros(RW * RH, np.float32)
     cov[hi] = 1
